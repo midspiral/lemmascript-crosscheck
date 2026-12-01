@@ -1,6 +1,6 @@
 {
   "name": "lemmascript-crosscheck",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Counterexample-driven runtime transfer checking for LemmaScript",
   "keywords": [
     "lemmascript",
