@@ -5,7 +5,7 @@ import { satisfiesPreconditions } from "../src/spec.js";
 
 const fn: TypedFunction = {
   name: "divide", exported: true, typeParams: [],
-  params: [{ name: "b", ty: { kind: "int" }, tsType: "number" }],
+  params: [{ name: "b", ty: { kind: "int" } }],
   returnTy: { kind: "real" },
   requires: [{
     kind: "binop", op: "!==",
@@ -26,7 +26,7 @@ test("preconditions can call a compiled model predicate", async () => {
   const called: TypedFunction = {
     ...fn,
     name: "search",
-    params: [{ name: "arr", ty: { kind: "array", elem: { kind: "int" } }, tsType: "number[]" }],
+    params: [{ name: "arr", ty: { kind: "array", elem: { kind: "int" } } }],
     requires: [{
       kind: "call",
       fn: { kind: "var", name: "sorted", ty: { kind: "fn", params: [{ kind: "array", elem: { kind: "int" } }], result: { kind: "bool" } } },
@@ -42,7 +42,7 @@ test("tag matches read the declared discriminant field only", async () => {
   const tagged: TypedFunction = {
     ...fn,
     name: "area",
-    params: [{ name: "shape", ty: { kind: "user", name: "Shape" }, tsType: "Shape" }],
+    params: [{ name: "shape", ty: { kind: "user", name: "Shape" } }],
     requires: [{
       kind: "tagMatch",
       typeName: "Shape",
@@ -60,8 +60,8 @@ test("tag matches read the declared discriminant field only", async () => {
     kind: "discriminated-union" as const,
     discriminant: "kind",
     variants: [
-      { name: "circle", fields: [{ name: "label", tsType: "string", type: { kind: "string" as const } }] },
-      { name: "square", fields: [{ name: "label", tsType: "string", type: { kind: "string" as const } }] },
+      { name: "circle", fields: [{ name: "label", type: { kind: "string" as const } }] },
+      { name: "square", fields: [{ name: "label", type: { kind: "string" as const } }] },
     ],
   }];
 

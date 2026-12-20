@@ -1,4 +1,4 @@
-/** Public `lsc info --typed` schema 1. Crosscheck never imports LemmaScript internals. */
+/** Public `lsc info --typed` schema 2. Crosscheck never imports LemmaScript internals. */
 
 export type Ty =
   | { kind: "bool" }
@@ -9,10 +9,10 @@ export type Ty =
   | { kind: "void" }
   | { kind: "array"; elem: Ty }
   | { kind: "tuple"; elems: Ty[] }
-  | { kind: "map"; key: Ty; value: Ty }
+  | { kind: "map"; key: Ty; value: Ty; record?: boolean }
   | { kind: "set"; elem: Ty }
-  | { kind: "optional"; inner: Ty }
-  | { kind: "user"; name: string }
+  | { kind: "optional"; inner: Ty; absent?: "undefined" | "null"; fromNullish?: true }
+  | { kind: "user"; name: string; args?: Ty[] }
   | { kind: "fn"; params: Ty[]; result: Ty }
   | { kind: "unknown" };
 
@@ -24,8 +24,8 @@ export interface TExpr {
 
 export interface FieldInfo {
   name: string;
-  tsType: string;
-  type?: Ty;
+  type: Ty;
+  optionalKey?: boolean;
 }
 
 export interface TypeDeclInfo {
@@ -36,14 +36,12 @@ export interface TypeDeclInfo {
   discriminant?: string;
   variants?: { name: string; fields: FieldInfo[] }[];
   fields?: FieldInfo[];
-  aliasOf?: string;
   aliasOfTy?: Ty;
 }
 
 export interface TypedParam {
   name: string;
   ty: Ty;
-  tsType?: string;
 }
 
 export interface TypedFunction {

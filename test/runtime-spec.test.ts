@@ -13,8 +13,8 @@ const binarySearch: TypedFunction = {
   exported: true,
   typeParams: [],
   params: [
-    { name: "arr", ty: { kind: "array", elem: { kind: "int" } }, tsType: "number[]" },
-    { name: "target", ty: { kind: "int" }, tsType: "number" },
+    { name: "arr", ty: { kind: "array", elem: { kind: "int" } } },
+    { name: "target", ty: { kind: "int" } },
   ],
   returnTy: { kind: "int" },
   requires: [{

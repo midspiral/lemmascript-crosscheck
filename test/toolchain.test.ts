@@ -35,7 +35,7 @@ test("verification forwards manifest limits and flags as literal lsc arguments",
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args[0] === 'version') console.log('0.6.10');
-else if (args[0] === 'info') console.log(JSON.stringify({schema: 1, dafny: {}}));
+else if (args[0] === 'info') console.log(JSON.stringify({schema: 2, dafny: {}}));
 else if (args[0] === 'check') fs.writeFileSync(${JSON.stringify(path.join(root, "args.json"))}, JSON.stringify(args));
 else process.exit(1);
 `);

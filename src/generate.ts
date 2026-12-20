@@ -94,10 +94,10 @@ export function runtimeCandidateCases(fn: TypedFunction, info: TypedInfo, random
     declarations: new Map(info.typeDecls.map(declaration => [declaration.name, declaration])),
     active: new Set(),
   };
-  const perParam = fn.params.map(parameter => runtimeEdgeValues(parameter.ty, context, parameter.tsType));
+  const perParam = fn.params.map(parameter => runtimeEdgeValues(parameter.ty, context));
   const baseline = fn.params.map((parameter, index) => {
     const values = perParam[index];
-    return values && values.length > 0 ? values[0] : runtimeBaselineValue(parameter.ty, context, parameter.tsType);
+    return values && values.length > 0 ? values[0] : runtimeBaselineValue(parameter.ty, context);
   });
   const cases: unknown[][] = [baseline];
 
@@ -128,12 +128,12 @@ export function runtimeCandidateCases(fn: TypedFunction, info: TypedInfo, random
 
   const rng = new Rng(seed);
   for (let index = 0; index < Math.max(randomCount * 4, 40); index++) {
-    cases.push(fn.params.map(parameter => runtimeRandomValue(parameter.ty, context, parameter.tsType, rng, 0)));
+    cases.push(fn.params.map(parameter => runtimeRandomValue(parameter.ty, context, rng, 0)));
   }
   return unique(cases);
 }
 
-function runtimeEdgeValues(ty: Ty, context: GenerationContext, tsType?: string): unknown[] {
+function runtimeEdgeValues(ty: Ty, context: GenerationContext): unknown[] {
   switch (ty.kind) {
     case "bool": return [false, true];
     case "int": case "nat":
@@ -153,13 +153,13 @@ function runtimeEdgeValues(ty: Ty, context: GenerationContext, tsType?: string):
       }
       return values;
     }
-    case "optional": return [undefined, ...runtimeEdgeValues(ty.inner, context, tsType).slice(0, 6)];
+    case "optional": return [undefined, ...runtimeEdgeValues(ty.inner, context).slice(0, 6)];
     case "set": return [new Set(), ...runtimeEdgeValues(ty.elem, context).slice(0, 5).map(value => new Set([value]))];
     case "map": {
       const keys = runtimeEdgeValues(ty.key, context).slice(0, 4);
       const values = runtimeEdgeValues(ty.value, context).slice(0, 4);
       const entries = keys.map((key, index) => [key, values[index % Math.max(values.length, 1)]] as [unknown, unknown]);
-      return tsType?.trim().startsWith("Map<")
+      return !ty.record
         ? [new Map(), ...entries.map(entry => new Map([entry]))]
         : [{}, ...entries.map(([key, value]) => ({ [String(key)]: value }))];
     }
@@ -189,8 +189,8 @@ function runtimeArrayEdges(elem: Ty, context: GenerationContext): unknown[] {
   return unique(arrays);
 }
 
-function runtimeBaselineValue(ty: Ty, context: GenerationContext, tsType?: string): unknown {
-  const edges = runtimeEdgeValues(ty, context, tsType);
+function runtimeBaselineValue(ty: Ty, context: GenerationContext): unknown {
+  const edges = runtimeEdgeValues(ty, context);
   if (edges.length > 0) return edges[0];
   throw new Error(`no runtime generator for ${ty.kind}`);
 }
@@ -198,11 +198,10 @@ function runtimeBaselineValue(ty: Ty, context: GenerationContext, tsType?: strin
 function runtimeRandomValue(
   ty: Ty,
   context: GenerationContext,
-  tsType: string | undefined,
   rng: Rng,
   depth: number,
 ): unknown {
-  if (depth > 4) return runtimeBaselineValue(ty, context, tsType);
+  if (depth > 4) return runtimeBaselineValue(ty, context);
   switch (ty.kind) {
     case "bool": return rng.next() < 0.5;
     case "int": case "nat": {
@@ -224,21 +223,21 @@ function runtimeRandomValue(
     case "array": {
       const values = Array.from(
         { length: rng.int(0, 7) },
-        () => runtimeRandomValue(ty.elem, context, undefined, rng, depth + 1),
+        () => runtimeRandomValue(ty.elem, context, rng, depth + 1),
       );
       if (rng.next() < 0.35 && (ty.elem.kind === "int" || ty.elem.kind === "nat" || ty.elem.kind === "real")) {
         values.sort((left, right) => Number(left) - Number(right));
       }
       return values;
     }
-    case "tuple": return ty.elems.map(elem => runtimeRandomValue(elem, context, undefined, rng, depth + 1));
+    case "tuple": return ty.elems.map(elem => runtimeRandomValue(elem, context, rng, depth + 1));
     case "optional": return rng.next() < 0.25
       ? undefined
-      : runtimeRandomValue(ty.inner, context, tsType, rng, depth + 1);
+      : runtimeRandomValue(ty.inner, context, rng, depth + 1);
     case "set": {
       const output = new Set<unknown>();
       for (let index = 0; index < rng.int(0, 5); index++) {
-        output.add(runtimeRandomValue(ty.elem, context, undefined, rng, depth + 1));
+        output.add(runtimeRandomValue(ty.elem, context, rng, depth + 1));
       }
       return output;
     }
@@ -246,11 +245,11 @@ function runtimeRandomValue(
       const entries: [unknown, unknown][] = [];
       for (let index = 0; index < rng.int(0, 5); index++) {
         entries.push([
-          runtimeRandomValue(ty.key, context, undefined, rng, depth + 1),
-          runtimeRandomValue(ty.value, context, undefined, rng, depth + 1),
+          runtimeRandomValue(ty.key, context, rng, depth + 1),
+          runtimeRandomValue(ty.value, context, rng, depth + 1),
         ]);
       }
-      return tsType?.trim().startsWith("Map<")
+      return !ty.record
         ? new Map(entries)
         : Object.fromEntries(entries.map(([key, value]) => [String(key), value]));
     }
@@ -429,18 +428,18 @@ function runtimeUserEdges(name: string, outer: GenerationContext): unknown[] {
   switch (declaration.kind) {
     case "string-union": return declaration.values ? [...declaration.values] : [];
     case "alias": return declaration.aliasOfTy
-      ? runtimeEdgeValues(declaration.aliasOfTy, context, declaration.aliasOf)
+      ? runtimeEdgeValues(declaration.aliasOfTy, context)
       : [];
     case "record": {
       const fields = declaration.fields ?? [];
       const baseline = Object.fromEntries(fields.map(field => [
         field.name,
-        field.type ? runtimeBaselineValue(field.type, context, field.tsType) : undefined,
+        field.type ? runtimeBaselineValue(field.type, context) : undefined,
       ]));
       const output: unknown[] = [baseline];
       for (const field of fields) {
         if (!field.type) continue;
-        for (const edge of runtimeEdgeValues(field.type, context, field.tsType).slice(1, 5)) {
+        for (const edge of runtimeEdgeValues(field.type, context).slice(1, 5)) {
           output.push({ ...baseline, [field.name]: edge });
         }
       }
@@ -452,14 +451,14 @@ function runtimeUserEdges(name: string, outer: GenerationContext): unknown[] {
       if (discriminant === "__isArray__") {
         return (declaration.variants ?? []).flatMap(variant => {
           const field = variant.fields[0];
-          return field?.type ? runtimeEdgeValues(field.type, context, field.tsType).slice(0, 4) : [];
+          return field?.type ? runtimeEdgeValues(field.type, context).slice(0, 4) : [];
         });
       }
       return (declaration.variants ?? []).map(variant => Object.fromEntries([
         [discriminant, variant.name],
         ...variant.fields.filter(field => field.name !== discriminant).map(field => [
           field.name,
-          field.type ? runtimeBaselineValue(field.type, context, field.tsType) : undefined,
+          field.type ? runtimeBaselineValue(field.type, context) : undefined,
         ]),
       ]));
     }
@@ -509,10 +508,10 @@ function runtimeRandomUser(name: string, outer: GenerationContext, rng: Rng, dep
     case "string-union": return rng.pick(declaration.values ?? []);
     case "alias":
       if (!declaration.aliasOfTy) throw new Error(`alias ${name} has no target`);
-      return runtimeRandomValue(declaration.aliasOfTy, context, declaration.aliasOf, rng, depth);
+      return runtimeRandomValue(declaration.aliasOfTy, context, rng, depth);
     case "record": return Object.fromEntries((declaration.fields ?? []).map(field => [
       field.name,
-      field.type ? runtimeRandomValue(field.type, context, field.tsType, rng, depth) : undefined,
+      field.type ? runtimeRandomValue(field.type, context, rng, depth) : undefined,
     ]));
     case "discriminated-union": {
       const variant = rng.pick(declaration.variants ?? []);
@@ -521,13 +520,13 @@ function runtimeRandomUser(name: string, outer: GenerationContext, rng: Rng, dep
       if (discriminant === "__isArray__") {
         const field = variant.fields[0];
         if (!field?.type) throw new Error(`variant ${variant.name} has no payload`);
-        return runtimeRandomValue(field.type, context, field.tsType, rng, depth);
+        return runtimeRandomValue(field.type, context, rng, depth);
       }
       return Object.fromEntries([
         [discriminant, variant.name],
         ...variant.fields.filter(field => field.name !== discriminant).map(field => [
           field.name,
-          field.type ? runtimeRandomValue(field.type, context, field.tsType, rng, depth) : undefined,
+          field.type ? runtimeRandomValue(field.type, context, rng, depth) : undefined,
         ]),
       ]);
     }

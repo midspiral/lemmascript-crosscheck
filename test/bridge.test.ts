@@ -23,7 +23,7 @@ test("number-backed integers cross only when the exact value survives", () => {
 
 test("numeric projection records rather than hides binary64 input rounding", () => {
   const formal = MAX_SAFE_INTEGER + 2n;
-  const projected = projectRuntime({ kind: "int" }, formal, context, "number", "target");
+  const projected = projectRuntime({ kind: "int" }, formal, context, "target");
   assert.deepEqual(projected, {
     ok: true,
     value: Number(MAX_SAFE_INTEGER + 1n),
@@ -57,8 +57,8 @@ test("dyadic reals encode exactly while one tenth does not", () => {
 });
 
 test("fractional TypeScript numbers expose a verified integer-domain gap", () => {
-  assert.equal(runtimeDomainFailure({ kind: "int" }, 2, context, "number", "target"), null);
-  assert.deepEqual(runtimeDomainFailure({ kind: "int" }, 0.5, context, "number", "target"), {
+  assert.equal(runtimeDomainFailure({ kind: "int" }, 2, context, "target"), null);
+  assert.deepEqual(runtimeDomainFailure({ kind: "int" }, 0.5, context, "target"), {
     path: "target",
     reason: "fractional TypeScript number is outside the verified int domain",
     runtimeValue: 0.5,
@@ -71,7 +71,7 @@ test("optional record absence has an omitted canonical encoding and a present-un
     declarations: new Map([["Config", {
       name: "Config",
       kind: "record" as const,
-      fields: [{ name: "retries", tsType: "number | undefined", type: { kind: "optional" as const, inner: { kind: "int" as const } } }],
+      fields: [{ name: "retries", type: { kind: "optional" as const, inner: { kind: "int" as const } } }],
     }]]),
   };
   const model = { retries: undefined };
@@ -83,4 +83,20 @@ test("optional record absence has an omitted canonical encoding and a present-un
   assert.equal(variants.length, 1);
   assert.equal(Object.prototype.hasOwnProperty.call(variants[0]!.args[0], "retries"), true);
   assert.equal(presentUndefinedPath(configTy, variants[0]!.args[0], configContext), "result.retries");
+});
+
+test("schema 2 map.record tag distinguishes nested Map vs Record values", () => {
+  const arrOfMaps = { kind: "array" as const, elem: { kind: "map" as const, key: { kind: "string" as const }, value: { kind: "int" as const } } };
+  const arrOfRecords = { kind: "array" as const, elem: { kind: "map" as const, key: { kind: "string" as const }, value: { kind: "int" as const }, record: true } };
+  const mapRes = encodeRuntime(arrOfMaps, [new Map([["k", 1n]])], context);
+  assert.equal(mapRes.ok, true);
+  if (mapRes.ok) {
+    assert(Array.isArray(mapRes.value) && mapRes.value[0] instanceof Map);
+    assert.equal(mapRes.value[0].get("k"), 1);
+  }
+  const recRes = encodeRuntime(arrOfRecords, [new Map([["k", 1n]])], context);
+  assert.equal(recRes.ok, true);
+  if (recRes.ok) {
+    assert.deepEqual(recRes.value, [{ k: 1 }]);
+  }
 });

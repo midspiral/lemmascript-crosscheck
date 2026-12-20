@@ -76,7 +76,7 @@ export async function verifyAndInspect(sourcePath: string, timeoutMs = 300_000, 
 
   const version = (await runLsc(["version"], 30_000)).stdout.trim();
   if (!compatibleVersion(version)) {
-    throw new Error(`LemmaScript ${version || "unknown"} is unsupported; this build requires 0.6.x typed-info schema 1`);
+    throw new Error(`LemmaScript ${version || "unknown"} is unsupported; this build requires 0.6.x typed-info schema 2`);
   }
 
   const infoOutput = await runLsc(["info", "--typed", source], 60_000);
@@ -86,7 +86,7 @@ export async function verifyAndInspect(sourcePath: string, timeoutMs = 300_000, 
   } catch {
     throw new Error("lsc info --typed did not return JSON");
   }
-  if (info.schema !== 1) throw new Error(`typed-info schema ${info.schema} is unsupported; expected 1`);
+  if (info.schema !== 2) throw new Error(`typed-info schema ${info.schema} is unsupported; expected 2`);
   if (info.backendDirective === "lean") {
     throw new UnsupportedBackendError(info, "the external model runner currently supports Dafny sources only");
   }

@@ -43,10 +43,9 @@ export function encodeRuntime(
   ty: Ty,
   modelValue: unknown,
   context: BridgeContext,
-  tsType?: string,
   path = "value",
 ): RuntimeEncodingResult {
-  return encodeRuntimeValue(ty, modelValue, context, tsType, path);
+  return encodeRuntimeValue(ty, modelValue, context, path);
 }
 
 /**
@@ -58,11 +57,10 @@ export function projectRuntime(
   ty: Ty,
   modelValue: unknown,
   context: BridgeContext,
-  tsType?: string,
   path = "value",
 ): RuntimeProjectionResult {
   const losses: RuntimeProjectionLoss[] = [];
-  const encoded = encodeRuntimeValue(ty, modelValue, context, tsType, path, losses);
+  const encoded = encodeRuntimeValue(ty, modelValue, context, path, losses);
   return encoded.ok ? { ...encoded, losses } : encoded;
 }
 
@@ -71,7 +69,6 @@ export function runtimeDomainFailure(
   ty: Ty,
   runtimeValue: unknown,
   context: BridgeContext,
-  tsType?: string,
   path = "value",
 ): RuntimeDomainFailure | null {
   switch (ty.kind) {
@@ -131,7 +128,7 @@ export function runtimeDomainFailure(
       if (!Array.isArray(runtimeValue)) return domainFailure(path, "runtime value is not an array", runtimeValue);
       for (let index = 0; index < runtimeValue.length; index++) {
         if (!(index in runtimeValue)) return domainFailure(`${path}[${index}]`, "sparse array hole has no verified value", undefined);
-        const nested = runtimeDomainFailure(ty.elem, runtimeValue[index], context, undefined, `${path}[${index}]`);
+        const nested = runtimeDomainFailure(ty.elem, runtimeValue[index], context, `${path}[${index}]`);
         if (nested) return nested;
       }
       return null;
@@ -141,7 +138,7 @@ export function runtimeDomainFailure(
         return domainFailure(path, `runtime value is not a ${ty.elems.length}-tuple`, runtimeValue);
       }
       for (let index = 0; index < ty.elems.length; index++) {
-        const nested = runtimeDomainFailure(ty.elems[index]!, runtimeValue[index], context, undefined, `${path}[${index}]`);
+        const nested = runtimeDomainFailure(ty.elems[index]!, runtimeValue[index], context, `${path}[${index}]`);
         if (nested) return nested;
       }
       return null;
@@ -149,12 +146,12 @@ export function runtimeDomainFailure(
     case "optional":
       return runtimeValue === undefined || runtimeValue === null
         ? null
-        : runtimeDomainFailure(ty.inner, runtimeValue, context, tsType, path);
+        : runtimeDomainFailure(ty.inner, runtimeValue, context, path);
     case "set": {
       const values = runtimeValue instanceof Set ? [...runtimeValue] : Array.isArray(runtimeValue) ? runtimeValue : null;
       if (!values) return domainFailure(path, "runtime value is not a set", runtimeValue);
       for (let index = 0; index < values.length; index++) {
-        const nested = runtimeDomainFailure(ty.elem, values[index], context, undefined, `${path}{${index}}`);
+        const nested = runtimeDomainFailure(ty.elem, values[index], context, `${path}{${index}}`);
         if (nested) return nested;
       }
       return null;
@@ -169,9 +166,9 @@ export function runtimeDomainFailure(
       for (let index = 0; index < entries.length; index++) {
         const entry = entries[index]!;
         const key = runtimeObjectKey(ty.key, entry[0]);
-        const keyFailure = runtimeDomainFailure(ty.key, key, context, undefined, `${path}.key${index}`);
+        const keyFailure = runtimeDomainFailure(ty.key, key, context, `${path}.key${index}`);
         if (keyFailure) return keyFailure;
-        const valueFailure = runtimeDomainFailure(ty.value, entry[1], context, undefined, `${path}.value${index}`);
+        const valueFailure = runtimeDomainFailure(ty.value, entry[1], context, `${path}.value${index}`);
         if (valueFailure) return valueFailure;
       }
       return null;
@@ -187,7 +184,6 @@ function encodeRuntimeValue(
   ty: Ty,
   modelValue: unknown,
   context: BridgeContext,
-  tsType?: string,
   path = "value",
   losses?: RuntimeProjectionLoss[],
 ): RuntimeEncodingResult {
@@ -231,7 +227,7 @@ function encodeRuntimeValue(
       if (!Array.isArray(modelValue)) return failure(path, "formal sequence is not an array", modelValue);
       const output: unknown[] = [];
       for (let index = 0; index < modelValue.length; index++) {
-        const encoded = encodeRuntimeValue(ty.elem, modelValue[index], context, undefined, `${path}[${index}]`, losses);
+        const encoded = encodeRuntimeValue(ty.elem, modelValue[index], context, `${path}[${index}]`, losses);
         if (!encoded.ok) return encoded;
         output.push(encoded.value);
       }
@@ -245,7 +241,7 @@ function encodeRuntimeValue(
       for (let index = 0; index < ty.elems.length; index++) {
         const elemTy = ty.elems[index];
         if (!elemTy) return failure(path, "tuple type is incomplete", modelValue);
-        const encoded = encodeRuntimeValue(elemTy, modelValue[index], context, undefined, `${path}[${index}]`, losses);
+        const encoded = encodeRuntimeValue(elemTy, modelValue[index], context, `${path}[${index}]`, losses);
         if (!encoded.ok) return encoded;
         output.push(encoded.value);
       }
@@ -254,13 +250,13 @@ function encodeRuntimeValue(
     case "optional":
       return modelValue === undefined || modelValue === null
         ? { ok: true, value: undefined }
-        : encodeRuntimeValue(ty.inner, modelValue, context, tsType, path, losses);
+        : encodeRuntimeValue(ty.inner, modelValue, context, path, losses);
     case "set": {
       const values = modelValue instanceof Set ? [...modelValue] : Array.isArray(modelValue) ? modelValue : null;
       if (!values) return failure(path, "formal set has an invalid model value", modelValue);
       const output = new Set<unknown>();
       for (let index = 0; index < values.length; index++) {
-        const encoded = encodeRuntimeValue(ty.elem, values[index], context, undefined, `${path}{${index}}`, losses);
+        const encoded = encodeRuntimeValue(ty.elem, values[index], context, `${path}{${index}}`, losses);
         if (!encoded.ok) return encoded;
         output.add(encoded.value);
       }
@@ -277,13 +273,13 @@ function encodeRuntimeValue(
       for (let index = 0; index < entries.length; index++) {
         const entry = entries[index];
         if (!entry) continue;
-        const key = encodeRuntimeValue(ty.key, entry[0], context, undefined, `${path}.key${index}`, losses);
+        const key = encodeRuntimeValue(ty.key, entry[0], context, `${path}.key${index}`, losses);
         if (!key.ok) return key;
-        const value = encodeRuntimeValue(ty.value, entry[1], context, undefined, `${path}.value${index}`, losses);
+        const value = encodeRuntimeValue(ty.value, entry[1], context, `${path}.value${index}`, losses);
         if (!value.ok) return value;
         encodedEntries.push([key.value, value.value]);
       }
-      if (tsType?.trim().startsWith("Map<")) return { ok: true, value: new Map(encodedEntries) };
+      if (!ty.record) return { ok: true, value: new Map(encodedEntries) };
       return { ok: true, value: Object.fromEntries(encodedEntries.map(([key, value]) => [String(key), value])) };
     }
     case "user":
@@ -314,7 +310,7 @@ function encodeUser(
         : failure(path, `value is not a member of ${name}`, value);
     case "alias":
       return declaration.aliasOfTy
-        ? encodeRuntimeValue(declaration.aliasOfTy, value, context, declaration.aliasOf, path, losses)
+        ? encodeRuntimeValue(declaration.aliasOfTy, value, context, path, losses)
         : failure(path, `alias ${name} has no resolved type`, value);
     case "record": {
       if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -329,7 +325,6 @@ function encodeUser(
           field.type,
           fieldValue,
           context,
-          field.tsType,
           `${path}.${field.name}`,
           losses,
         );
@@ -343,7 +338,7 @@ function encodeUser(
         const variant = declaration.variants?.find(candidate => candidate.name === (Array.isArray(value) ? "ArrayBranch" : "NonArrayBranch"));
         const field = variant?.fields[0];
         if (!field?.type) return failure(path, `synthetic union ${name} is incomplete`, value);
-        return encodeRuntimeValue(field.type, value, context, field.tsType, path, losses);
+        return encodeRuntimeValue(field.type, value, context, path, losses);
       }
       if (!value || typeof value !== "object" || !declaration.discriminant) {
         return failure(path, `${name} is not a tagged record`, value);
@@ -361,7 +356,6 @@ function encodeUser(
           field.type,
           fieldValue,
           context,
-          field.tsType,
           `${path}.${field.name}`,
           losses,
         );
@@ -733,7 +727,7 @@ function runtimeUserDomainFailure(
   }
   if (declaration.kind === "alias") {
     return declaration.aliasOfTy
-      ? runtimeDomainFailure(declaration.aliasOfTy, value, context, declaration.aliasOf, path)
+      ? runtimeDomainFailure(declaration.aliasOfTy, value, context, path)
       : domainFailure(path, `alias ${name} has no resolved verified type`, value);
   }
   if (declaration.kind === "opaque") return domainFailure(path, `opaque verified type ${name} is unsupported`, value);
@@ -755,7 +749,6 @@ function runtimeUserDomainFailure(
             field.type,
             (value as Record<string, unknown>)[field.name],
             context,
-            field.tsType,
             `${path}.${field.name}`,
           );
       if (nested) return nested;
@@ -766,7 +759,7 @@ function runtimeUserDomainFailure(
     const variant = declaration.variants?.find(candidate => candidate.name === (Array.isArray(value) ? "ArrayBranch" : "NonArrayBranch"));
     const field = variant?.fields[0];
     if (!field?.type) return domainFailure(path, `synthetic union ${name} is incomplete`, value);
-    return runtimeDomainFailure(field.type, value, context, field.tsType, path);
+    return runtimeDomainFailure(field.type, value, context, path);
   }
   if (!value || typeof value !== "object" || !declaration.discriminant) {
     return domainFailure(path, `runtime value is not a tagged ${name} record`, value);
@@ -789,7 +782,6 @@ function runtimeUserDomainFailure(
           field.type,
           (value as Record<string, unknown>)[field.name],
           context,
-          field.tsType,
           `${path}.${field.name}`,
         );
     if (nested) return nested;

@@ -50,7 +50,7 @@ test("exact and runtime preconditions evaluate bounded forall over arrays", asyn
   const entry: TExpr = { kind: "index", obj: arr, idx: k, ty: intTy };
   const fn = target(
     forall("k", natTy, binary("<", k, length), binary(">=", entry, integer(0))),
-    [{ name: "arr", ty: { kind: "array", elem: intTy }, tsType: "number[]" }],
+    [{ name: "arr", ty: { kind: "array", elem: intTy } }],
   );
 
   assert.equal(await satisfiesPreconditions(fn, [[0n, 2n]], [], noCall), true);

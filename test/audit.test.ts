@@ -15,7 +15,7 @@ const arrayFn: TypedFunction = {
   name: "f",
   exported: true,
   typeParams: [],
-  params: [{ name: "values", ty: { kind: "array", elem: { kind: "int" } }, tsType: "number[]" }],
+  params: [{ name: "values", ty: { kind: "array", elem: { kind: "int" } } }],
   returnTy: { kind: "int" },
   requires: [],
   ensures: [],
@@ -31,8 +31,8 @@ const searchFn: TypedFunction = {
   ...arrayFn,
   name: "search",
   params: [
-    { name: "arr", ty: { kind: "array", elem: { kind: "int" } }, tsType: "number[]" },
-    { name: "target", ty: { kind: "int" }, tsType: "number" },
+    { name: "arr", ty: { kind: "array", elem: { kind: "int" } } },
+    { name: "target", ty: { kind: "int" } },
   ],
 };
 
@@ -77,7 +77,7 @@ const nonnegativeArrayFn: TypedFunction = {
 };
 
 const info: TypedInfo = {
-  schema: 1,
+  schema: 2,
   lemmascript: "0.6.0",
   file: "fixture.ts",
   backendDirective: "dafny",
@@ -174,13 +174,13 @@ const domainFixtures: {
 }[] = [
   {
     name: "tagged union",
-    params: [{ name: "action", ty: { kind: "user", name: "Action" }, tsType: "Action" }],
+    params: [{ name: "action", ty: { kind: "user", name: "Action" } }],
     typeDecls: [{
       name: "Action",
       kind: "discriminated-union",
       discriminant: "kind",
       variants: [
-        { name: "add", fields: [{ name: "amount", type: { kind: "int" }, tsType: "number" }] },
+        { name: "add", fields: [{ name: "amount", type: { kind: "int" } }] },
         { name: "clear", fields: [] },
       ],
     }],
@@ -190,8 +190,8 @@ const domainFixtures: {
   {
     name: "finite string union",
     params: [
-      { name: "mode", ty: { kind: "user", name: "Mode" }, tsType: "Mode" },
-      { name: "value", ty: { kind: "int" }, tsType: "number" },
+      { name: "mode", ty: { kind: "user", name: "Mode" } },
+      { name: "value", ty: { kind: "int" } },
     ],
     typeDecls: [{ name: "Mode", kind: "string-union", values: ["fast", "slow"] }],
     expectedArgs: ["fast", 9_007_199_254_740_993n],
@@ -410,7 +410,7 @@ test("contract audits report a false TypeScript postcondition directly", async (
   const target: TypedFunction = {
     ...arrayFn,
     name: "bad",
-    params: [{ name: "x", ty: { kind: "int" }, tsType: "number" }],
+    params: [{ name: "x", ty: { kind: "int" } }],
     ensures: [{
       kind: "binop",
       op: ">=",

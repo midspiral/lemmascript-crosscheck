@@ -683,7 +683,7 @@ function runtimeArgumentsDomainFailure(
 ): RuntimeDomainFailure | null {
   for (let index = 0; index < fn.params.length; index++) {
     const param = fn.params[index]!;
-    const failure = runtimeDomainFailure(param.ty, args[index], context, param.tsType, param.name);
+    const failure = runtimeDomainFailure(param.ty, args[index], context, param.name);
     if (failure) return failure;
   }
   return null;
@@ -719,7 +719,7 @@ function encodeArguments(fn: TypedFunction, args: unknown[], context: BridgeCont
   const output: unknown[] = [];
   for (let index = 0; index < fn.params.length; index++) {
     const param = fn.params[index]!;
-    const encoded = encodeRuntime(param.ty, args[index], context, param.tsType, param.name);
+    const encoded = encodeRuntime(param.ty, args[index], context, param.name);
     if (!encoded.ok) return encoded;
     output.push(encoded.value);
   }
@@ -735,7 +735,7 @@ function projectArguments(fn: TypedFunction, args: unknown[], context: BridgeCon
   const losses: RuntimeProjectionLoss[] = [];
   for (let index = 0; index < fn.params.length; index++) {
     const param = fn.params[index]!;
-    const projected = projectRuntime(param.ty, args[index], context, param.tsType, param.name);
+    const projected = projectRuntime(param.ty, args[index], context, param.name);
     if (!projected.ok) return projected;
     output.push(projected.value);
     losses.push(...projected.losses);
